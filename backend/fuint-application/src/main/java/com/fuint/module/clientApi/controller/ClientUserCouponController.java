@@ -1,5 +1,6 @@
 package com.fuint.module.clientApi.controller;
 
+import com.fuint.common.config.Message;
 import com.fuint.common.dto.coupon.UserCouponDto;
 import com.fuint.common.dto.member.UserInfo;
 import com.fuint.common.enums.CouponExpireTypeEnum;
@@ -104,6 +105,9 @@ public class ClientUserCouponController extends BaseController {
             userCoupon = mtUserCouponMapper.findByCode(userCouponCode);
         }
 
+        if (userCoupon == null) {
+            return getFailureResult(201, Message.COUPON_NOT_EXIST);
+        }
         if (!mtUser.getId().equals(userCoupon.getUserId())) {
             MtStaff confirmInfo = staffService.queryStaffByMobile(loginInfo.getMobile());
             if (null == confirmInfo) {
