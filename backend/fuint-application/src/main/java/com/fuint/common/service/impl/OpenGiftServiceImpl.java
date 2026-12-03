@@ -288,15 +288,19 @@ public class OpenGiftServiceImpl extends ServiceImpl<MtOpenGiftMapper, MtOpenGif
             Integer totalPoint = 0;
             BigDecimal totalAmount = new BigDecimal("0");
             for (MtOpenGift item : openGiftList) {
-               // 加积分
+               // 加积分（正数赠送，异常仅记录日志，避免卡住开卡流程）
                if (item.getPoint() > 0) {
-                   MtPoint reqPointDto = new MtPoint();
-                   reqPointDto.setUserId(userId);
-                   reqPointDto.setAmount(item.getPoint());
-                   reqPointDto.setDescription("开卡赠送"+ item.getPoint() +"积分");
-                   reqPointDto.setOperator("系统");
-                   pointService.addPoint(reqPointDto);
-                   totalPoint = totalPoint + item.getPoint();
+                   try {
+                       MtPoint reqPointDto = new MtPoint();
+                       reqPointDto.setUserId(userId);
+                       reqPointDto.setAmount(item.getPoint());
+                       reqPointDto.setDescription("开卡赠送"+ item.getPoint() +"积分");
+                       reqPointDto.setOperator("系统");
+                       pointService.addPoint(reqPointDto);
+                       totalPoint = totalPoint + item.getPoint();
+                   } catch (BusinessCheckException e) {
+                       logger.error("开卡赠送积分失败: userId={}, error={}", userId, e.getMessage());
+                   }
                }
                // 返卡券
                if (item.getCouponId() > 0) {

@@ -22,6 +22,9 @@ public class VehicleOrderDto implements Serializable {
     @Schema(description="车牌号")
     private String vehiclePlateNo;
 
+    @Schema(description="车辆ID")
+    private Integer vehicleId;
+
     @Schema(description="用户ID")
     private Integer userId;
 

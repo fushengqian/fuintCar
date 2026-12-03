@@ -15,7 +15,9 @@ import java.util.stream.Collectors;
 public enum VehicleOrderStatusEnum {
     CREATED("A", "已提交"),
     SERVICE("B", "服务中"),
-    COMPLETE("C", "已完成");
+    COMPLETE("C", "已完成"),
+    // 注意：不能用 D，D 被系统保留为删除状态（列表查询会排除）
+    CANCEL("X", "已取消");
 
     private String key;
 

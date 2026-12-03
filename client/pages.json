@@ -330,6 +330,60 @@
       }
     },
     {
+      "path": "pages/vehicle/home",
+      "style": {
+        "navigationBarTitleText": "车辆主页"
+      }
+    },
+    {
+      "path": "pages/vehicle/info",
+      "style": {
+        "navigationBarTitleText": "车辆信息"
+      }
+    },
+    {
+      "path": "pages/vehicle/owner",
+      "style": {
+        "navigationBarTitleText": "车主信息"
+      }
+    },
+    {
+      "path": "pages/vehicle/mileage",
+      "style": {
+        "navigationBarTitleText": "里程及保养"
+      }
+    },
+    {
+      "path": "pages/vehicle/maintenance",
+      "style": {
+        "navigationBarTitleText": "保养手册"
+      }
+    },
+    {
+      "path": "pages/vehicle/brand",
+      "style": {
+        "navigationBarTitleText": "选择品牌"
+      }
+    },
+    {
+      "path": "pages/vehicle/series",
+      "style": {
+        "navigationBarTitleText": "选择车系"
+      }
+    },
+    {
+      "path": "pages/vehicle/year",
+      "style": {
+        "navigationBarTitleText": "选择年款"
+      }
+    },
+    {
+      "path": "pages/vehicle/model",
+      "style": {
+        "navigationBarTitleText": "选择车型"
+      }
+    },
+    {
       "path": "pages/vehicle/order",
       "style": {
         "navigationBarTitleText": "提交服务单"

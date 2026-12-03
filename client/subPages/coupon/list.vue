@@ -133,10 +133,11 @@
       this.options = options
       // 设置默认列表显示方式
       this.setShowView()
-      // 设置标题
+      // 设置标题（type 未传或不在枚举中时使用默认标题）
       let type = options.type
+      const typeInfo = type && CouponTypeEnum[type]
       uni.setNavigationBarTitle({
-        title: CouponTypeEnum[type].name + "中心"
+        title: (typeInfo && typeInfo.name ? typeInfo.name : '卡券') + "中心"
       })
     },
 

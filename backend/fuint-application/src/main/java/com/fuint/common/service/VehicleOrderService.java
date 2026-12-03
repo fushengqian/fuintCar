@@ -1,7 +1,6 @@
 package com.fuint.common.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.fuint.common.dto.order.OrderDto;
 import com.fuint.common.dto.order.VehicleOrderDto;
 import com.fuint.common.dto.system.AccountInfo;
 import com.fuint.common.param.CreateServiceOrderParam;

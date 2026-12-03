@@ -61,6 +61,38 @@ public class PermissionService {
     }
 
     /**
+     * 验证用户是否具备任一权限
+     *
+     * @param  permissions 权限字符串列表
+     * @return 用户是否具备其中任意一个权限
+     */
+    public boolean hasAnyPermissions(String... permissions) throws BusinessCheckException {
+        if (permissions == null || permissions.length == 0) {
+            return false;
+        }
+
+        AccountInfo accountInfo = AuthUserUtil.get();
+        if (accountInfo == null) {
+            return false;
+        }
+
+        Set<String> allPermission = new HashSet<>();
+        List<TSource> sources = sourceService.getMenuListByUserId(accountInfo.getMerchantId(), accountInfo.getId());
+        if (sources != null && sources.size() > 0) {
+            for (TSource tSource : sources) {
+                allPermission.add(tSource.getPath().replaceAll("/", ":"));
+            }
+        }
+
+        for (String permission : permissions) {
+            if (hasPermissions(allPermission, permission)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * 判断是否包含权限
      *
      * @param permissions 权限列表

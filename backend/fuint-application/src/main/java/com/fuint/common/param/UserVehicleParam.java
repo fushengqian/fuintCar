@@ -53,4 +53,19 @@ public class UserVehicleParam implements Serializable {
     @Schema(description="车架号")
     private String vin;
 
+    @Schema(description="车型库车型ID（传入后品牌/型号等自动带出）")
+    private Integer modelId;
+
+    @Schema(description="车型库品牌ID")
+    private Integer brandId;
+
+    @Schema(description="车型库厂商ID")
+    private Integer factoryId;
+
+    @Schema(description="车型库车系ID")
+    private Integer seriesId;
+
+    @Schema(description="车型库年款ID")
+    private Integer yearId;
+
 }

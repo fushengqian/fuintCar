@@ -45,6 +45,39 @@ public class VehicleDto implements Serializable {
     @Schema(description="车辆品牌")
     private String vehicleBrand;
 
+    @Schema(description="车型库品牌ID")
+    private Integer brandId;
+
+    @Schema(description="车型库厂商ID")
+    private Integer factoryId;
+
+    @Schema(description="车型库车系ID")
+    private Integer seriesId;
+
+    @Schema(description="车型库年款ID")
+    private Integer yearId;
+
+    @Schema(description="车型库车型ID")
+    private Integer modelId;
+
+    @Schema(description="车型库车型全称")
+    private String modelName;
+
+    @Schema(description="车型库品牌名")
+    private String brandName;
+
+    @Schema(description="车型库车系名")
+    private String seriesName;
+
+    @Schema(description="车型库年款名")
+    private String yearName;
+
+    @Schema(description="座位数")
+    private Integer seatCount;
+
+    @Schema(description="厂商指导价(万元)")
+    private java.math.BigDecimal guidePrice;
+
     @Schema(description="车架号")
     private String vin;
 

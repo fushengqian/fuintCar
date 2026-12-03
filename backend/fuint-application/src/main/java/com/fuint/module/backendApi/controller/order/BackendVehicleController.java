@@ -6,6 +6,7 @@ import com.fuint.common.dto.order.VehicleDto;
 import com.fuint.common.enums.StatusEnum;
 import com.fuint.common.enums.VehicleTypeEnum;
 import com.fuint.common.param.UserVehicleParam;
+import com.fuint.common.service.CarLibraryService;
 import com.fuint.common.service.MemberService;
 import com.fuint.common.service.VehicleService;
 import com.fuint.common.util.TokenUtil;
@@ -13,6 +14,7 @@ import com.fuint.framework.exception.BusinessCheckException;
 import com.fuint.framework.pagination.PaginationResponse;
 import com.fuint.framework.web.BaseController;
 import com.fuint.framework.web.ResponseObject;
+import com.fuint.repository.model.MtCarModel;
 import com.fuint.repository.model.MtUser;
 import com.fuint.repository.model.MtVehicle;
 import com.fuint.utils.StringUtil;
@@ -42,6 +44,11 @@ public class BackendVehicleController extends BaseController {
      * 会员服务接口
      * */
     private MemberService memberService;
+
+    /**
+     * 车型库服务接口
+     * */
+    private CarLibraryService carLibraryService;
 
     @Operation(summary="查询车辆列表")
     @RequestMapping(value = "/list", method = RequestMethod.GET)
@@ -158,6 +165,29 @@ public class BackendVehicleController extends BaseController {
         mtVehicle.setMerchantId(accountInfo.getMerchantId());
         mtVehicle.setUserId(userId);
         mtVehicle.setVin(vin);
+
+        // 从车型库自动带出品牌/型号等信息（无需手输）
+        if (param.getModelId() != null && param.getModelId() > 0) {
+            Map<String, Object> modelInfo = carLibraryService.getModelFullInfo(param.getModelId());
+            MtCarModel carModel = modelInfo.get("model") instanceof MtCarModel ? (MtCarModel) modelInfo.get("model") : null;
+            if (carModel != null) {
+                mtVehicle.setModelId(param.getModelId());
+                mtVehicle.setBrandId(modelInfo.get("brandId") instanceof Integer ? (Integer) modelInfo.get("brandId") : null);
+                mtVehicle.setFactoryId(modelInfo.get("factoryId") instanceof Integer ? (Integer) modelInfo.get("factoryId") : null);
+                mtVehicle.setSeriesId(modelInfo.get("seriesId") instanceof Integer ? (Integer) modelInfo.get("seriesId") : null);
+                mtVehicle.setYearId(modelInfo.get("yearId") instanceof Integer ? (Integer) modelInfo.get("yearId") : null);
+                if (modelInfo.get("brandName") != null) {
+                    mtVehicle.setVehicleBrand(modelInfo.get("brandName").toString());
+                }
+                String fullName = modelInfo.get("fullName") != null ? modelInfo.get("fullName").toString() : "";
+                if (StringUtil.isNotEmpty(fullName)) {
+                    mtVehicle.setVehicleModel(fullName);
+                    mtVehicle.setModelName(fullName);
+                }
+                mtVehicle.setSeatCount(carModel.getSeatCount());
+                mtVehicle.setGuidePrice(carModel.getPrice());
+            }
+        }
 
         vehicleService.saveVehicle(mtVehicle);
         return getSuccessResult(true);

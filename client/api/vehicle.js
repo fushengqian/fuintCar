@@ -5,6 +5,7 @@ const api = {
   list: 'clientApi/vehicle/list',
   detail: 'clientApi/vehicle/detail',
   save: 'clientApi/vehicle/save',
+  updateMileage: 'clientApi/vehicle/updateMileage',
   submitOrder: 'clientApi/vehicle/submitOrder'
 }
 
@@ -13,14 +14,24 @@ export const list = (param) => {
   return request.get(api.list, param)
 }
 
-// 车辆详情
+// 车辆详情（含车型库信息）
 export const detail = (vehicleId) => {
   return request.post(api.detail, { vehicleId })
 }
 
-// 保存车辆
-export const save = (vehiclePlateNo,vehicleBrand, vehicleModel, vehicleType, status, vehicleId) => {
+// 保存车辆（完整参数对象）
+export const saveData = (data) => {
+  return request.post(api.save, data)
+}
+
+// 保存车辆（兼容旧参数）
+export const save = (vehiclePlateNo, vehicleBrand, vehicleModel, vehicleType, status, vehicleId) => {
   return request.post(api.save, { vehiclePlateNo, vehicleBrand, vehicleModel, vehicleType, status, vehicleId })
+}
+
+// 更新车辆里程
+export const updateMileage = (vehicleId, vehicleMileage) => {
+  return request.post(api.updateMileage, { vehicleId, vehicleMileage })
 }
 
 // 设置默认车辆

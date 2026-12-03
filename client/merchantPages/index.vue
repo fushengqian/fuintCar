@@ -8,6 +8,10 @@
           <view v-if="dataInfo.confirmInfo.storeInfo" class="belong">{{ dataInfo.confirmInfo.storeInfo.name }}<text class="nick-name">{{ dataInfo.confirmInfo.realName }}</text></view>
           <view v-else class="belong">{{ dataInfo.confirmInfo.merchantInfo.name }}<text class="nick-name">{{ dataInfo.confirmInfo.realName }}</text></view>
         </view>
+        <view class="compare-badge header-badge" :class="diffType(dataInfo.payMoneyDiff)">
+          <text class="badge-arrow">{{ diffArrow(dataInfo.payMoneyDiff) }}</text>
+          <text>较昨日 {{ diffValue(dataInfo.payMoneyDiff, '元', true) }}</text>
+        </view>
         <view class="amount-info">
           <view class="amount-tip">今日交易金额（元）</view>
           <view v-if="dataInfo.payMoney" class="amount-num">{{ dataInfo.payMoney.toFixed(2) }}</view>
@@ -62,6 +66,10 @@
           <view class="item-name dis-flex flex-x-center">
             <text>今日活跃</text>
           </view>
+          <view class="compare-badge item-badge" :class="diffType(dataInfo.todayUserDiff)">
+            <text class="badge-arrow">{{ diffArrow(dataInfo.todayUserDiff) }}</text>
+            <text>{{ diffValue(dataInfo.todayUserDiff, '人') }}</text>
+          </view>
         </view>
         <view class="asset-left-item" @click="onTargetOrder('today')">
           <view class="item-value dis-flex flex-x-center">
@@ -69,6 +77,10 @@
           </view>
           <view class="item-name dis-flex flex-x-center">
             <text>今日订单</text>
+          </view>
+          <view class="compare-badge item-badge" :class="diffType(dataInfo.orderCountDiff)">
+            <text class="badge-arrow">{{ diffArrow(dataInfo.orderCountDiff) }}</text>
+            <text>{{ diffValue(dataInfo.orderCountDiff, '单') }}</text>
           </view>
         </view>
       </view>
@@ -234,7 +246,7 @@
           !app.isLogin ? resolve(null) : MerchantApi.info()
             .then(result => {
               app.dataInfo = result.data
-              // 待办数量：今日待核销订单/今日待售后审核/今日预约
+              // 待办数量：待核销订单/待审核售后/待确认预约
               app.todoCounts = {
                 confirm: Number(result.data.todoOrderCount) || 0,
                 refund: Number(result.data.refundTodoCount) || 0,
@@ -278,6 +290,26 @@
         !this.isLogin && this.$navTo('pages/login/index')
       },
 
+      // 较昨日同时段：上升 / 下降 / 持平
+      diffType(value) {
+        const num = Number(value) || 0
+        return num > 0 ? 'is-up' : (num < 0 ? 'is-down' : 'is-flat')
+      },
+
+      // 角标箭头：上升 / 下降 / 持平
+      diffArrow(value) {
+        const num = Number(value) || 0
+        return num > 0 ? '↑' : (num < 0 ? '↓' : '—')
+      },
+
+      // 角标数值：较昨日同时段上升或下降的具体数值
+      diffValue(value, unit, isMoney) {
+        const num = Number(value) || 0
+        if (num === 0) return '持平'
+        const text = isMoney ? Math.abs(num).toFixed(2) : Math.abs(num)
+        return `${text}${unit}`
+      },
+
       // 跳转到订单页
       onTargetOrder(item) {
         this.$navTo('merchantPages/order/index', { dataType: item.id })
@@ -313,6 +345,60 @@
 </script>
 
 <style lang="scss" scoped>
+  // 较昨日同时段对比角标（上升红 / 下降绿 / 持平灰）
+  .compare-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 100rpx;
+    white-space: nowrap;
+    font-size: 20rpx;
+    line-height: 1.3;
+    padding: 8rpx 18rpx;
+    .badge-arrow {
+      font-size: 20rpx;
+      font-weight: bold;
+      margin-right: 6rpx;
+    }
+    &.is-up {
+      background: rgba(250, 34, 9, .1);
+      color: #fa2209;
+    }
+    &.is-down {
+      background: rgba(26, 173, 25, .12);
+      color: #1aad19;
+    }
+    &.is-flat {
+      background: rgba(153, 153, 153, .12);
+      color: #999999;
+    }
+  }
+  // 头部青底：半透明白底 + 浅色文字，放卡片右上角
+  .header-badge {
+    position: absolute;
+    right: 16rpx;
+    top: 0;
+    padding: 8rpx 18rpx;
+    &.is-up, &.is-down, &.is-flat {
+      background: rgba(255, 255, 255, .22);
+      border: 1rpx solid rgba(255, 255, 255, .28);
+    }
+    &.is-up { color: #ffe9a8; }
+    &.is-down { color: #ffd9d9; }
+    &.is-flat { color: rgba(255, 255, 255, .85); }
+  }
+  // 资产区：数字右上角小角标，不占布局高度
+  .item-badge {
+    position: absolute;
+    top: 0;
+    right: 6rpx;
+    font-size: 18rpx;
+    padding: 5rpx 12rpx;
+    transform: scale(.9);
+    transform-origin: right top;
+    .badge-arrow { font-size: 18rpx; }
+  }
+
   // 页面头部
   .main-header {
     position: relative;
@@ -322,6 +408,7 @@
     border-radius: 12rpx;
 
     .user-info {
+      position: relative;
       display: block;
       margin-top: 1rpx;
       text-align: center;
@@ -447,6 +534,7 @@
     }
 
     .asset-left-item {
+      position: relative;
       text-align: center;
       color: #666;
       padding: 4px 72rpx;
@@ -464,6 +552,7 @@
       .item-name {
         font-size: 24rpx;
       }
+
     }
 
   }
@@ -500,17 +589,21 @@
 
       .order-badge {
         position: absolute;
-        top: 0;
-        right: 55rpx;
-        font-size: 22rpx;
+        top: -2rpx;
+        right: 50rpx;
+        font-size: 20rpx;
+        font-weight: 600;
         background: #fa2209;
         text-align: center;
-        line-height: 28rpx;
+        line-height: 32rpx;
         color: #fff;
-        border-radius: 100%;
-        min-height: 30rpx;
-        min-width: 30rpx;
-        padding: 1rpx;
+        border-radius: 100rpx;
+        min-height: 32rpx;
+        min-width: 32rpx;
+        padding: 0 10rpx;
+        box-sizing: border-box;
+        border: 2rpx solid #fff;
+        box-shadow: 0 2rpx 6rpx rgba(250, 34, 9, .25);
       }
     }
   }

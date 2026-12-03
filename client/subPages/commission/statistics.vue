@@ -117,22 +117,6 @@
           <view class="log-time">{{ formatTime(item.createTime) }}</view>
         </view>
       </view>
-    <!-- 奖励记录 -->
-    <view class="log-section" v-if="logList.length > 0">
-      <view class="section-title">奖励记录</view>
-      <view class="log-item" v-for="item in logList" :key="item.id">
-        <view class="log-icon" :class="item.rewardType == 'point' ? 'log-icon-point' : 'log-icon-coupon'">
-          <text class="iconfont" :class="item.rewardType == 'point' ? 'icon-jifen' : 'icon-youhuiquan'"></text>
-        </view>
-        <view class="log-main">
-          <view class="log-content">{{ rewardContent(item) }}</view>
-          <view class="log-source">{{ rewardSource(item) }}</view>
-        </view>
-        <view class="log-right">
-          <view class="log-status" :class="'status-' + item.status">{{ statusName(item.status) }}</view>
-          <view class="log-time">{{ formatTime(item.createTime) }}</view>
-        </view>
-      </view>
       <view class="load-status" v-if="logLoading">加载中...</view>
       <view class="load-status" v-else-if="!hasMore">没有更多了</view>
     </view>
@@ -189,18 +173,14 @@
         logLoading: false,
         // 申请提现
         showWithdraw: false,
-        withdrawAmount: 
-''
-,
+        withdrawAmount: '',
         submitting: false
       }
     },
     computed: {
       // 有可提现金额时显示申请提现按钮
       canWithdraw() {
-        return parseFloat(this.overview.amount || 
-'0'
-) > 0
+        return parseFloat(this.overview.amount || '0') > 0
       },
       // 有启用中的推荐奖励方案时才展示活动规则与邀请入口
       showRules() {
@@ -354,10 +334,6 @@
         this.$navTo('pages/share/index')
       },
 
-      /**
-       * 跳转奖励说明
-       * @param {string} tab 默认选中的tab（commission/recommend）
-       */
       /**
        * 跳转奖励说明
        * @param {string} tab 默认选中的tab（commission/recommend）

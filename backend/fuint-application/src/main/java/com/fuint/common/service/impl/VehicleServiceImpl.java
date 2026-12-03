@@ -45,7 +45,6 @@ public class VehicleServiceImpl extends ServiceImpl<MtVehicleMapper, MtVehicle> 
     private MemberService memberService;
 
     @Override
-    @OperationServiceLog(description = "查询用户车辆列表")
     public PaginationResponse<VehicleDto> getUserVehicleListByPagination(HttpServletRequest request) {
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
 
@@ -206,6 +205,50 @@ public class VehicleServiceImpl extends ServiceImpl<MtVehicleMapper, MtVehicle> 
             if (StringUtils.isNotEmpty(mtVehicle.getVin())) {
                 vehicle.setVin(mtVehicle.getVin());
             }
+            // 车型库关联字段与车主信息
+            if (mtVehicle.getBrandId() != null) {
+                vehicle.setBrandId(mtVehicle.getBrandId());
+            }
+            if (mtVehicle.getFactoryId() != null) {
+                vehicle.setFactoryId(mtVehicle.getFactoryId());
+            }
+            if (mtVehicle.getSeriesId() != null) {
+                vehicle.setSeriesId(mtVehicle.getSeriesId());
+            }
+            if (mtVehicle.getYearId() != null) {
+                vehicle.setYearId(mtVehicle.getYearId());
+            }
+            if (mtVehicle.getModelId() != null) {
+                vehicle.setModelId(mtVehicle.getModelId());
+            }
+            if (StringUtils.isNotEmpty(mtVehicle.getModelName())) {
+                vehicle.setModelName(mtVehicle.getModelName());
+            }
+            if (mtVehicle.getSeatCount() != null) {
+                vehicle.setSeatCount(mtVehicle.getSeatCount());
+            }
+            if (mtVehicle.getGuidePrice() != null) {
+                vehicle.setGuidePrice(mtVehicle.getGuidePrice());
+            }
+            if (mtVehicle.getProductionDate() != null) {
+                vehicle.setProductionDate(mtVehicle.getProductionDate());
+            }
+            if (StringUtils.isNotEmpty(mtVehicle.getEngineNo())) {
+                vehicle.setEngineNo(mtVehicle.getEngineNo());
+            }
+            if (StringUtils.isNotEmpty(mtVehicle.getOwnerName())) {
+                vehicle.setOwnerName(mtVehicle.getOwnerName());
+            }
+            if (StringUtils.isNotEmpty(mtVehicle.getIdCard())) {
+                vehicle.setIdCard(mtVehicle.getIdCard());
+            }
+            if (StringUtils.isNotEmpty(mtVehicle.getOwnerType())) {
+                vehicle.setOwnerType(mtVehicle.getOwnerType());
+            }
+            if (mtVehicle.getVehicleMileage() != null) {
+                vehicle.setVehicleMileage(mtVehicle.getVehicleMileage());
+                vehicle.setMileageRecordTime(new Date());
+            }
             if (StringUtils.isNotEmpty(mtVehicle.getIsDefault())) {
                 vehicle.setIsDefault(mtVehicle.getIsDefault());
             }
@@ -319,21 +362,27 @@ public class VehicleServiceImpl extends ServiceImpl<MtVehicleMapper, MtVehicle> 
             return new ArrayList<>();
         }
         List<MtVehicle> result = new ArrayList<>();
+        // 超管账号 merchantId<=0 时不限制商户
+        boolean filterMerchant = merchantId != null && merchantId > 0;
         // 按车牌号模糊搜索
         LambdaQueryWrapper<MtVehicle> wrapper = Wrappers.lambdaQuery();
         wrapper.ne(MtVehicle::getStatus, StatusEnum.DISABLE.getKey());
-        wrapper.eq(MtVehicle::getMerchantId, merchantId);
+        if (filterMerchant) {
+            wrapper.eq(MtVehicle::getMerchantId, merchantId);
+        }
         wrapper.like(MtVehicle::getVehiclePlateNo, keyword);
         List<MtVehicle> plateList = mtVehicleMapper.selectList(wrapper);
         if (plateList != null) {
             result.addAll(plateList);
         }
         // 按会员手机号搜索
-        MtUser mtUser = memberService.queryMemberByMobile(merchantId, keyword);
+        MtUser mtUser = memberService.queryMemberByMobile(filterMerchant ? merchantId : null, keyword);
         if (mtUser != null) {
             LambdaQueryWrapper<MtVehicle> userWrapper = Wrappers.lambdaQuery();
             userWrapper.ne(MtVehicle::getStatus, StatusEnum.DISABLE.getKey());
-            userWrapper.eq(MtVehicle::getMerchantId, merchantId);
+            if (filterMerchant) {
+                userWrapper.eq(MtVehicle::getMerchantId, merchantId);
+            }
             userWrapper.eq(MtVehicle::getUserId, mtUser.getId());
             List<MtVehicle> userVehicles = mtVehicleMapper.selectList(userWrapper);
             if (userVehicles != null) {

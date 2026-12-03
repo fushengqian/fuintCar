@@ -11,6 +11,7 @@ import com.fuint.common.enums.OrderStatusEnum;
 import com.fuint.common.enums.OrderTypeEnum;
 import com.fuint.common.enums.PayStatusEnum;
 import com.fuint.common.enums.StatusEnum;
+import com.fuint.repository.model.MtStore;
 import com.fuint.common.enums.VehicleOrderStatusEnum;
 import com.fuint.common.enums.YesOrNoEnum;
 import com.fuint.common.param.CreateServiceOrderParam;
@@ -62,7 +63,6 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
     private VehicleService vehicleService;
 
     @Override
-    @OperationServiceLog(description = "查询车辆服务单列表")
     public PaginationResponse<VehicleOrderDto> getVehicleOrderListByPagination(VehicleOrderPage vehicleOrderPage) {
         String userNo = vehicleOrderPage.getUserNo();
         String mobile = vehicleOrderPage.getMobile();
@@ -247,7 +247,7 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
     @OperationServiceLog(description = "后台服务开单")
     @Transactional(rollbackFor = Exception.class)
     public MtVehicleOrder createServiceOrder(CreateServiceOrderParam param, AccountInfo accountInfo) throws BusinessCheckException {
-        if ((param.getServiceItems() == null || param.getServiceItems().isEmpty()) 
+        if ((param.getServiceItems() == null || param.getServiceItems().isEmpty())
                 && (param.getExistingOrderIds() == null || param.getExistingOrderIds().isEmpty())) {
             throw new BusinessCheckException("服务项目不能为空");
         }
@@ -266,13 +266,29 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
             throw new BusinessCheckException("会员不存在");
         }
 
+        // 店铺归属：店铺账号订单挂本店；商户账号必须先选择开单店铺
+        Integer storeId;
+        if (accountInfo.getStoreId() != null && accountInfo.getStoreId() > 0) {
+            storeId = accountInfo.getStoreId();
+        } else {
+            storeId = param.getStoreId();
+        }
+        if (storeId == null || storeId <= 0) {
+            throw new BusinessCheckException("请选择开单店铺");
+        }
+        MtStore storeInfo = storeService.queryStoreById(storeId);
+        if (storeInfo == null || StatusEnum.DISABLE.getKey().equals(storeInfo.getStatus())
+                || !storeInfo.getMerchantId().equals(accountInfo.getMerchantId())) {
+            throw new BusinessCheckException("开单店铺不存在或已停用");
+        }
+
         // 创建服务单
         MtVehicleOrder mtVehicleOrder = new MtVehicleOrder();
         mtVehicleOrder.setUserId(userId);
         mtVehicleOrder.setVehiclePlateNo(mtVehicle.getVehiclePlateNo());
         mtVehicleOrder.setVehicleId(mtVehicle.getId());
         mtVehicleOrder.setMerchantId(accountInfo.getMerchantId());
-        mtVehicleOrder.setStoreId(param.getStoreId() != null ? param.getStoreId() : accountInfo.getStoreId());
+        mtVehicleOrder.setStoreId(storeId);
         mtVehicleOrder.setOrderSn(CommonUtil.createOrderSN(userId.toString()));
         mtVehicleOrder.setCouponId(param.getCouponId() != null ? param.getCouponId() : 0);
         mtVehicleOrder.setRemark(param.getRemark());

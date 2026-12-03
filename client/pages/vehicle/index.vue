@@ -2,21 +2,44 @@
   <view :style="themeVars" class="container">
     <view class="addres-list">
       <radio-group>
-      <view class="vehicle-item" v-for="(item, index) in list" :key="index">
+      <view class="vehicle-item" v-for="(item, index) in list" :key="index" @click="handleHome(item)">
         <view class="contacts">
           <VehiclePlate :plateNumber="getPlateArray(item.vehiclePlateNo)"/>
+        </view>
+        <!-- 车型信息 -->
+        <view class="model-info" v-if="item.vehicleBrand || item.brandName">
+          <view class="info-row" v-if="item.brandName || item.vehicleBrand">
+            <text class="info-label">品牌：</text>
+            <text class="info-value">{{ item.brandName || item.vehicleBrand }}</text>
+          </view>
+          <view class="info-row" v-if="item.seriesName">
+            <text class="info-label">车系：</text>
+            <text class="info-value">{{ item.seriesName }}</text>
+          </view>
+          <view class="info-row" v-if="item.yearName">
+            <text class="info-label">年款：</text>
+            <text class="info-value">{{ item.yearName }}</text>
+          </view>
+          <view class="info-row" v-if="item.modelName">
+            <text class="info-label">车型：</text>
+            <text class="info-value">{{ item.modelName }}</text>
+          </view>
         </view>
         <view class="line"></view>
         <view class="item-option">
           <view class="_left">
-            <label class="item-radio" @click="handleSetDefault(item.id)">
+            <label class="item-radio" @click.stop="handleSetDefault(item.id)">
               <radio class="radio" color="#fa2209" :value="item.id" :checked="item.isDefault=='Y'?true:false"></radio>
               <text class="text">设为默认</text>
             </label>
           </view>
           <view class="_right">
             <view class="events">
-              <view class="event-item" @click="handleRemove(item.id)">
+              <view class="event-item detail-btn" @click.stop="handleHome(item)">
+                <text class="title">查看详情</text>
+                <text class="arrow">›</text>
+              </view>
+              <view class="event-item" @click.stop="handleRemove(item.id)">
                 <text class="iconfont icon-delete"></text>
                 <text class="title">删除</text>
               </view>
@@ -74,6 +97,11 @@
     },
 
     methods: {
+
+      // 进入车辆主页
+      handleHome(item) {
+        this.$navTo('pages/vehicle/home', { vehicleId: item.id })
+      },
 
       // 获取页面数据
       getPageData() {
@@ -208,6 +236,38 @@
 
     .name {
       margin-right: 16rpx;
+    }
+  }
+
+  // 车型信息
+  .model-info {
+    margin-bottom: 6rpx;
+
+    .info-row {
+      display: flex;
+      line-height: 44rpx;
+      font-size: 26rpx;
+
+      .info-label {
+        width: 110rpx;
+        color: #999999;
+        flex-shrink: 0;
+      }
+
+      .info-value {
+        flex: 1;
+        color: #333333;
+        word-break: break-all;
+      }
+    }
+  }
+
+  .detail-btn {
+    color: #2979ff;
+
+    .arrow {
+      margin-left: 6rpx;
+      font-weight: bold;
     }
   }
 

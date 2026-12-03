@@ -724,34 +724,22 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
                  orderGoods.setCreateTime(new Date());
                  orderGoods.setUpdateTime(new Date());
                  mtOrderGoodsMapper.insert(orderGoods);
-                 // 扣减库存
+                 // 扣减库存（原子操作：stock >= num 才扣减，防止并发超卖）
                  MtGoods goodsInfo = mtGoodsMapper.selectById(cart.getGoodsId());
                  if (goodsInfo.getIsSingleSpec().equals(YesOrNoEnum.YES.getKey())) {
-                     // 单规格减去库存
-                     Integer stock = goodsInfo.getStock() - cart.getNum();
-                     if (stock < 0) {
+                     // 单规格：原子扣减商品库存，0 行表示库存不足
+                     if (mtGoodsMapper.reduceStock(cart.getGoodsId(), cart.getNum()) == 0) {
                          throw new BusinessCheckException("商品“" + goodsInfo.getName() + "”库存不足，订单提交失败");
                      }
-                     goodsInfo.setStock(stock);
-                     mtGoodsMapper.updateById(goodsInfo);
                  } else {
-                     // 多规格减去库存
+                     // 多规格：原子扣减SKU库存
                      MtGoodsSku mtGoodsSku = mtGoodsSkuMapper.selectById(cart.getSkuId());
                      if (mtGoodsSku != null) {
-                         Integer stock = mtGoodsSku.getStock() - cart.getNum();
-                         if (stock < 0) {
+                         if (mtGoodsSkuMapper.reduceStock(cart.getSkuId(), cart.getNum()) == 0) {
                              throw new BusinessCheckException("商品sku编码“" + mtGoodsSku.getSkuNo() +"”库存不足，订单提交失败");
                          }
-                         mtGoodsSku.setStock(stock);
-                         mtGoodsSkuMapper.updateById(mtGoodsSku);
-
-                         if (goodsInfo.getStock() != null && goodsInfo.getStock() > 0) {
-                             Integer goodsStock = goodsInfo.getStock() - cart.getNum();
-                             if (goodsStock >= 0) {
-                                 goodsInfo.setStock(goodsStock);
-                                 mtGoodsMapper.updateById(goodsInfo);
-                             }
-                         }
+                         // 同步扣减主商品冗余库存（不足时跳过，仅用于展示汇总）
+                         mtGoodsMapper.reduceStock(cart.getGoodsId(), cart.getNum());
                      }
                  }
                  // 生成库存记录
@@ -1428,15 +1416,19 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             mtOrder.setStatus(OrderStatusEnum.CANCEL.getKey());
             mtOrderMapper.updateById(mtOrder);
 
-            // 返还积分
+            // 返还积分（正数返还，异常仅记录日志，避免卡住订单取消流程）
             if (mtOrder.getPointAmount() != null && mtOrder.getUsePoint() > 0) {
-                MtPoint reqPointDto = new MtPoint();
-                reqPointDto.setUserId(mtOrder.getUserId());
-                reqPointDto.setAmount(mtOrder.getUsePoint());
-                reqPointDto.setDescription("订单取消" + mtOrder.getOrderSn() + "退回"+ mtOrder.getUsePoint() +"积分");
-                reqPointDto.setOrderSn(mtOrder.getOrderSn());
-                reqPointDto.setOperator("");
-                pointService.addPoint(reqPointDto);
+                try {
+                    MtPoint reqPointDto = new MtPoint();
+                    reqPointDto.setUserId(mtOrder.getUserId());
+                    reqPointDto.setAmount(mtOrder.getUsePoint());
+                    reqPointDto.setDescription("订单取消" + mtOrder.getOrderSn() + "退回"+ mtOrder.getUsePoint() +"积分");
+                    reqPointDto.setOrderSn(mtOrder.getOrderSn());
+                    reqPointDto.setOperator("");
+                    pointService.addPoint(reqPointDto);
+                } catch (BusinessCheckException e) {
+                    logger.error("订单取消返还积分失败: orderId={}, error={}", mtOrder.getId(), e.getMessage());
+                }
             }
 
             // 返还卡券
@@ -1482,14 +1474,10 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
                      if (mtGoods == null) {
                          continue;
                      }
-                     mtGoods.setStock(mtOrderGoods.getNum() + mtGoods.getStock());
-                     mtGoodsMapper.updateById(mtGoods);
+                     // 原子回补库存
+                     mtGoodsMapper.restoreStock(mtOrderGoods.getGoodsId(), mtOrderGoods.getNum());
                      if (mtOrderGoods.getSkuId() != null && mtOrderGoods.getSkuId() > 0) {
-                         MtGoodsSku mtGoodsSku = mtGoodsSkuMapper.selectById(mtOrderGoods.getSkuId());
-                         if (mtGoodsSku != null && mtGoodsSku.getStock() != null && mtOrderGoods.getNum() != null) {
-                             mtGoodsSku.setStock(mtGoodsSku.getStock() + mtOrderGoods.getNum());
-                             mtGoodsSkuMapper.updateById(mtGoodsSku);
-                         }
+                         mtGoodsSkuMapper.restoreStock(mtOrderGoods.getSkuId(), mtOrderGoods.getNum());
                      }
                      // 生成入库记录
                      stockService.addStockRecord(mtOrder.getMerchantId(), mtOrder.getStoreId(), mtOrderGoods.getGoodsId(), mtOrderGoods.getSkuId(), "increase", mtOrderGoods.getNum(), "订单取消恢复库存，订单号：" + mtOrder.getOrderSn());
@@ -1771,6 +1759,13 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             return false;
         }
         if (mtOrder.getPayStatus().equals(PayStatusEnum.SUCCESS.getKey())) {
+            return true;
+        }
+
+        // 条件更新守门：并发下只有一个请求能把支付状态从待支付推进到已支付，其余幂等返回，防止重复入账
+        int guardRows = mtOrderMapper.updatePayStatusGuard(orderId, PayStatusEnum.SUCCESS.getKey(), PayStatusEnum.WAIT.getKey());
+        if (guardRows <= 0) {
+            logger.info("订单{}支付状态已被其它请求更新，跳过重复入账", orderId);
             return true;
         }
         OrderDto reqDto = new OrderDto();

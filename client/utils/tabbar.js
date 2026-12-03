@@ -89,18 +89,14 @@ export function loadAndApplyTabbar(page, force = false) {
   return loadTabbar(force).then(() => {})
   // #endif
   // #ifdef MP-WEIXIN
-  console.log('[tabbar] loadAndApplyTabbar start')
   return loadTabbar(force).then(config => {
-    console.log('[tabbar] loadAndApplyTabbar config:', config)
     if (!config) return
     const tryApply = (times) => {
       // 微信注入的 getTabBar 挂在原生页面实例上，uni-app 需经 $scope 访问
       const host = page.$scope || page
       if (typeof host.getTabBar === 'function') {
         const tabBar = host.getTabBar()
-        console.log('[tabbar] getTabBar try #' + times, tabBar)
         if (tabBar && typeof tabBar.applyConfig === 'function') {
-          console.log('[tabbar] calling applyConfig')
           tabBar.applyConfig(config)
           return
         }
@@ -108,8 +104,6 @@ export function loadAndApplyTabbar(page, force = false) {
       // onShow 时自定义 tabBar 实例可能尚未创建，最多重试 2 秒
       if (times < 20) {
         setTimeout(() => tryApply(times + 1), 100)
-      } else {
-        console.warn('[tabbar] getTabBar not ready after 20 retries')
       }
     }
     tryApply(0)
@@ -127,14 +121,12 @@ export function loadTabbar(force = false) {
   const hasCache = !!(cached && cached.items && cached.items.length)
   // 缓存必须属于当前商户/店铺且未过期，否则切换商户/店铺后会沿用上一家的导航
   const isValid = hasCache && cached._scope === scope && Date.now() - (cached._ts || 0) < CACHE_TTL
-  console.log('[tabbar] loadTabbar cache check:', { isValid, cached })
   if (!force && isValid) {
     return Promise.resolve(normalizeConfig(cached))
   }
 
   // 切换店铺后商户号尚未返回时不做请求，避免用上一个商户的商户号拉到错误配置
   if (!isMerchantReady()) {
-    console.log('[tabbar] merchant not ready, skip request')
     return Promise.resolve(hasCache ? normalizeConfig(cached) : null)
   }
 
@@ -143,24 +135,20 @@ export function loadTabbar(force = false) {
     return loadingPromise
   }
 
-  console.log('[tabbar] loadTabbar fetching from API...')
   const request = TabbarApi.getTabbar()
     .then(res => {
       const data = res.data || {}
       const tabbar = data.tabbar || data
       // 后端返回的图片上传根路径（如 OSS 域名/独立文件服务器），与接口域名可能不一致
       const imagePath = data.imagePath || ''
-      console.log('[tabbar] API response tabbar:', tabbar, 'imagePath:', imagePath)
       // 仅当后台确实返回了导航项时才写入缓存；
       // 否则不缓存默认配置，保证下次能重新请求到最新配置
       const hasItems = !!(tabbar && tabbar.items && tabbar.items.length)
       const config = normalizeConfig(tabbar, imagePath)
       if (hasItems) {
         uni.setStorageSync('tabbar', { ...config, _ts: Date.now(), _scope: scope })
-        console.log('[tabbar] cache written')
       } else {
         uni.removeStorageSync('tabbar')
-        console.log('[tabbar] cache removed (no items)')
       }
       return config
     })

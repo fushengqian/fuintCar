@@ -29,7 +29,7 @@ public interface PointService extends IService<MtPoint> {
      * @param  mtPoint
      * @return
      */
-    void addPoint(MtPoint mtPoint);
+    void addPoint(MtPoint mtPoint) throws BusinessCheckException;
 
     /**
      * 转赠积分
