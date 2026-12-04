@@ -44,4 +44,7 @@ public class VehicleOrderPage extends PageParam implements Serializable {
     @Schema(description="状态")
     private String status;
 
+    @Schema(description="服务员工ID")
+    private Integer staffId;
+
 }

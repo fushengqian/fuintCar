@@ -62,6 +62,8 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
 
     private VehicleService vehicleService;
 
+    private StaffService staffService;
+
     @Override
     public PaginationResponse<VehicleOrderDto> getVehicleOrderListByPagination(VehicleOrderPage vehicleOrderPage) {
         String userNo = vehicleOrderPage.getUserNo();
@@ -112,6 +114,10 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
         if (StringUtils.isNotEmpty(vehiclePlateNo)){
             lambdaQueryWrapper.eq(MtVehicleOrder::getVehiclePlateNo, vehiclePlateNo);
         }
+        Integer staffId = vehicleOrderPage.getStaffId();
+        if (staffId != null && staffId > 0) {
+            lambdaQueryWrapper.apply("concat(',', ifnull(STAFF_IDS, ''), ',') like {0}", "%," + staffId + ",%");
+        }
         String startTime = vehicleOrderPage.getStartTime();
         if (StringUtil.isNotEmpty(startTime)) {
             lambdaQueryWrapper.ge(MtVehicleOrder::getCreateTime, startTime);
@@ -137,6 +143,24 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
                  MtStore mtStore = storeService.queryStoreById(mtVehicleOrder.getStoreId());
                  if (mtStore != null) {
                      vehicleOrderDto.setStoreInfo(mtStore);
+                 }
+                 // 服务员工姓名
+                 if (StringUtil.isNotEmpty(mtVehicleOrder.getStaffIds())) {
+                     vehicleOrderDto.setStaffIds(mtVehicleOrder.getStaffIds());
+                     String[] staffIdArr = mtVehicleOrder.getStaffIds().split(",");
+                     StringBuilder staffNames = new StringBuilder();
+                     for (String idStr : staffIdArr) {
+                         if (StringUtil.isNotEmpty(idStr.trim())) {
+                             MtStaff mtStaff = staffService.queryStaffById(Integer.parseInt(idStr.trim()));
+                             if (mtStaff != null) {
+                                 if (staffNames.length() > 0) {
+                                     staffNames.append(",");
+                                 }
+                                 staffNames.append(mtStaff.getRealName());
+                             }
+                         }
+                     }
+                     vehicleOrderDto.setStaffNames(staffNames.toString());
                  }
                  vehicleOrderList.add(vehicleOrderDto);
             }
@@ -292,6 +316,7 @@ public class VehicleOrderServiceImpl extends ServiceImpl<MtVehicleOrderMapper, M
         mtVehicleOrder.setOrderSn(CommonUtil.createOrderSN(userId.toString()));
         mtVehicleOrder.setCouponId(param.getCouponId() != null ? param.getCouponId() : 0);
         mtVehicleOrder.setRemark(param.getRemark());
+        mtVehicleOrder.setStaffIds(param.getStaffIds() != null && !param.getStaffIds().isEmpty() ? StringUtils.join(param.getStaffIds(), ",") : "");
         mtVehicleOrder.setOperator(accountInfo.getAccountName());
         mtVehicleOrder.setStatus(StatusEnum.ENABLED.getKey());
         mtVehicleOrder.setCreateTime(new Date());

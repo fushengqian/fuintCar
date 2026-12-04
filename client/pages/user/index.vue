@@ -170,7 +170,8 @@
   const orderNavbar = [
     { id: 'all', name: '全部订单', icon: 'qpdingdan' },
     { id: 'toPay', name: '待支付', icon: 'daifukuan', count: 0 },
-    { id: 'paid', name: '已支付', icon: 'daishouhuo', count: 0 }
+    { id: 'paid', name: '已支付', icon: 'daishouhuo', count: 0 },
+    { id: 'comment', name: '待评价', icon: 'xihuan', count: 0 }
   ]
 
   /**
@@ -213,6 +214,8 @@
     'el-icon-phone': 'icon-dianhua',
     'el-icon-time': 'icon-shijian',
     'el-icon-star': 'icon-xihuan',
+    'el-icon-star-on': 'icon-xihuan',
+    'el-icon-star-off': 'icon-xihuan',
     'el-icon-bell': 'icon-xiaoxi',
     'el-icon-search': 'icon-sousuo',
     'el-icon-menu': 'icon-fenlei',
@@ -776,9 +779,16 @@
       orderItems() {
         const app = this
         const comp = app.getComp('orderEntry')
-        // 订单页支持的 Tab 值: all / toPay / paid / cancel
-        const statusMap = { all: 'all', waitPay: 'toPay', toPay: 'toPay', paid: 'paid', cancel: 'cancel' }
-        const items = (comp && comp.data && comp.data.items) ? comp.data.items : orderNavbar
+        // 订单页支持的 Tab 值: all / toPay / paid / comment / cancel
+        const statusMap = { all: 'all', waitPay: 'toPay', toPay: 'toPay', paid: 'paid', cancel: 'cancel', comment: 'comment', toComment: 'comment', waitComment: 'comment' }
+        let items = (comp && comp.data && comp.data.items) ? comp.data.items : orderNavbar
+        // 兼容旧装修配置：未配置"待评价"时自动补一项，避免入口丢失
+        if (items !== orderNavbar && !items.some(item => {
+          const raw = item.status || item.id
+          return raw === 'comment' || raw === 'toComment' || raw === 'waitComment' || (item.name || '').indexOf('评价') > -1
+        })) {
+          items = items.concat([{ name: '待评价', icon: 'el-icon-star', status: 'comment', url: '' }])
+        }
         return items.map(item => {
           // 兼容后台配置(status)与本地默认(id)两种取值, 映射失败则原样保留
           const raw = item.status || item.id
@@ -1118,7 +1128,7 @@
     border: 2rpx #f5f5f5 solid;
     &-item {
       position: relative;
-      width: 33%;
+      width: 25%;
       .item-icon {
         text-align: center;
         margin: 0 auto;
@@ -1138,7 +1148,7 @@
       .order-badge {
         position: absolute;
         top: 0;
-        right: 58rpx;
+        right: 26rpx;
         font-size: 20rpx;
         background: #fa5151;
         text-align: center;
@@ -1204,9 +1214,19 @@
     }
   }
 
-  // 推荐信息
+  // 推荐信息（同时承担内容与 tabBar 之间的间距）
   .my-recommend {
       height: 20rpx;
+      flex-shrink: 0;
+  }
+
+  // 自定义 tabBar 占位：tabBar 高度之上多留一点间距，避免最后一行贴住 tabBar
+  .tabbar-safe-area {
+      flex-shrink: 0;
+      height: calc(120rpx + env(safe-area-inset-bottom));
+      /* #ifdef H5 */
+      height: calc(60px + env(safe-area-inset-bottom));
+      /* #endif */
   }
 
   // 会员升级

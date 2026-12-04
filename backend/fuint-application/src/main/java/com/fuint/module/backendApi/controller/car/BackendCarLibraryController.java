@@ -123,7 +123,7 @@ public class BackendCarLibraryController extends BaseController {
      */
     @Operation(summary="厂商列表")
     @RequestMapping(value = "/factory/list", method = RequestMethod.GET)
-    @PreAuthorize("@pms.hasAnyPermissions('car:brand:index','vehicle:index')")
+    @PreAuthorize("@pms.hasAnyPermissions('car:brand:index','vehicle:index','cashier:index')")
     public ResponseObject factoryList(HttpServletRequest request) {
         Integer page = parseParamInt(request, "page", 1);
         Integer pageSize = parseParamInt(request, "pageSize", 20);
@@ -162,7 +162,7 @@ public class BackendCarLibraryController extends BaseController {
      */
     @Operation(summary="车系列表")
     @RequestMapping(value = "/series/list", method = RequestMethod.GET)
-    @PreAuthorize("@pms.hasAnyPermissions('car:series:index','vehicle:index')")
+    @PreAuthorize("@pms.hasAnyPermissions('car:series:index','vehicle:index','cashier:index')")
     public ResponseObject seriesList(HttpServletRequest request) {
         Integer page = parseParamInt(request, "page", 1);
         Integer pageSize = parseParamInt(request, "pageSize", 20);
@@ -202,7 +202,7 @@ public class BackendCarLibraryController extends BaseController {
      */
     @Operation(summary="年款列表")
     @RequestMapping(value = "/year/list", method = RequestMethod.GET)
-    @PreAuthorize("@pms.hasAnyPermissions('car:model:index','vehicle:index')")
+    @PreAuthorize("@pms.hasAnyPermissions('car:model:index','vehicle:index','cashier:index')")
     public ResponseObject yearList(HttpServletRequest request) {
         Integer page = parseParamInt(request, "page", 1);
         Integer pageSize = parseParamInt(request, "pageSize", 20);
@@ -259,7 +259,7 @@ public class BackendCarLibraryController extends BaseController {
      */
     @Operation(summary="车型列表")
     @RequestMapping(value = "/model/list", method = RequestMethod.GET)
-    @PreAuthorize("@pms.hasAnyPermissions('car:model:index','vehicle:index')")
+    @PreAuthorize("@pms.hasAnyPermissions('car:model:index','vehicle:index','cashier:index')")
     public ResponseObject modelList(HttpServletRequest request) {
         Integer page = parseParamInt(request, "page", 1);
         Integer pageSize = parseParamInt(request, "pageSize", 20);

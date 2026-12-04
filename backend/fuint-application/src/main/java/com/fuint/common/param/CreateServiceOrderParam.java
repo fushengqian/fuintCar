@@ -24,6 +24,9 @@ public class CreateServiceOrderParam {
     @Schema(description="备注信息")
     private String remark;
 
+    @Schema(description="服务员工ID列表")
+    private List<Integer> staffIds;
+
     @Schema(description="关联的已有订单ID列表（客户提前在小程序下单的订单）")
     private List<Integer> existingOrderIds;
 

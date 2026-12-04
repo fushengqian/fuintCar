@@ -43,6 +43,9 @@ public class MtVehicleOrder implements Serializable {
     @Schema(description="关联订单ID列表，逗号分隔")
     private String orderIds;
 
+    @Schema(description="服务员工ID列表，逗号分隔")
+    private String staffIds;
+
     @Schema(description="状态：A：已提交；B：服务中；C：已完成; D：已删除；")
     private String status;
 

@@ -7,6 +7,7 @@ import com.fuint.common.enums.StatusEnum;
 import com.fuint.common.enums.VehicleOrderStatusEnum;
 import com.fuint.common.param.CreateServiceOrderParam;
 import com.fuint.common.param.VehicleOrderPage;
+import com.fuint.common.service.StaffService;
 import com.fuint.common.service.StoreService;
 import com.fuint.common.service.VehicleOrderService;
 import com.fuint.common.util.TokenUtil;
@@ -14,6 +15,7 @@ import com.fuint.framework.exception.BusinessCheckException;
 import com.fuint.framework.pagination.PaginationResponse;
 import com.fuint.framework.web.BaseController;
 import com.fuint.framework.web.ResponseObject;
+import com.fuint.repository.model.MtStaff;
 import com.fuint.repository.model.MtStore;
 import com.fuint.repository.model.MtVehicleOrder;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,6 +43,11 @@ public class BackendVehicleOrderController extends BaseController {
      * */
     private StoreService storeService;
 
+    /**
+     * 员工接口
+     * */
+    private StaffService staffService;
+
     @Operation(summary="车辆服务单列表")
     @RequestMapping(value = "/list", method = RequestMethod.GET)
     @CrossOrigin
@@ -61,9 +68,13 @@ public class BackendVehicleOrderController extends BaseController {
         // 服务单状态列表
         List<ParamDto> statusList = VehicleOrderStatusEnum.getVehicleOrderStatusList();
 
+        // 员工列表（开单选择服务员工、按员工搜索）
+        List<MtStaff> staffList = staffService.queryStaffList(accountInfo.getMerchantId(), accountInfo.getStoreId());
+
         Map<String, Object> result = new HashMap<>();
         result.put("storeList", storeList);
         result.put("statusList", statusList);
+        result.put("staffList", staffList);
         result.put("paginationResponse", paginationResponse);
 
         return getSuccessResult(result);
