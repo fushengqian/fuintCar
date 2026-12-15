@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fuint.common.dto.member.GroupMemberDto;
+import com.fuint.common.dto.member.MemberImportFailDto;
+import com.fuint.common.dto.member.MemberImportResultDto;
+import com.fuint.common.dto.member.MemberStatisticsDto;
 import com.fuint.common.dto.report.MemberTopDto;
 import com.fuint.common.dto.member.UserDto;
 import com.fuint.common.dto.system.AccountInfo;
@@ -15,7 +18,9 @@ import com.fuint.common.util.*;
 import com.fuint.framework.annoation.OperationServiceLog;
 import com.fuint.framework.exception.BusinessCheckException;
 import com.fuint.framework.pagination.PaginationResponse;
+import com.fuint.repository.bean.MemberCouponStatisticsBean;
 import com.fuint.repository.bean.MemberTopBean;
+import com.fuint.repository.mapper.MtUserCouponMapper;
 import com.fuint.repository.mapper.MtUserActionMapper;
 import com.fuint.repository.mapper.MtUserGradeMapper;
 import com.fuint.repository.mapper.MtUserMapper;
@@ -58,6 +63,13 @@ public class MemberServiceImpl extends ServiceImpl<MtUserMapper, MtUser> impleme
     private MtUserGradeMapper mtUserGradeMapper;
 
     private MtUserActionMapper mtUserActionMapper;
+
+    private MtUserCouponMapper mtUserCouponMapper;
+
+    /**
+     * 订单服务接口
+     */
+    private OrderService orderService;
 
     /**
      * 短信发送接口
@@ -694,6 +706,55 @@ public class MemberServiceImpl extends ServiceImpl<MtUserMapper, MtUser> impleme
     }
 
     /**
+     * 获取会员统计数据
+     *
+     * @param userId 会员ID
+     * @return
+     */
+    @Override
+    public MemberStatisticsDto getMemberStatistics(Integer userId) {
+        MemberStatisticsDto statistics = new MemberStatisticsDto();
+        statistics.setBalance(BigDecimal.ZERO);
+        statistics.setPoint(0);
+        statistics.setOrderCount(0);
+        statistics.setConsumeAmount(BigDecimal.ZERO);
+        statistics.setLoginCount(0L);
+        statistics.setCouponCount(0L);
+        statistics.setPrestoreAmount(BigDecimal.ZERO);
+        statistics.setTimerCount(0L);
+
+        if (userId == null) {
+            return statistics;
+        }
+
+        MtUser mtUser = mtUserMapper.selectById(userId);
+        if (mtUser != null) {
+            statistics.setBalance(mtUser.getBalance() == null ? BigDecimal.ZERO : mtUser.getBalance());
+            statistics.setPoint(mtUser.getPoint() == null ? 0 : mtUser.getPoint());
+        }
+
+        // 订单笔数、累计消费金额（已支付且未取消/删除/退款）
+        Integer orderCount = orderService.getUserPayOrderCount(userId);
+        statistics.setOrderCount(orderCount == null ? 0 : orderCount);
+        BigDecimal consumeAmount = orderService.getUserPayMoney(userId);
+        statistics.setConsumeAmount(consumeAmount == null ? BigDecimal.ZERO : consumeAmount);
+
+        // 登录次数（按行为记录统计）
+        Long loginCount = mtUserActionMapper.getLoginCount(userId);
+        statistics.setLoginCount(loginCount == null ? 0L : loginCount);
+
+        // 优惠券数量、储值卡金额、次卡数量
+        MemberCouponStatisticsBean couponStatistics = mtUserCouponMapper.getMemberCouponStatistics(userId);
+        if (couponStatistics != null) {
+            statistics.setCouponCount(couponStatistics.getCouponCount() == null ? 0L : couponStatistics.getCouponCount());
+            statistics.setPrestoreAmount(couponStatistics.getPrestoreAmount() == null ? BigDecimal.ZERO : couponStatistics.getPrestoreAmount());
+            statistics.setTimerCount(couponStatistics.getTimerCount() == null ? 0L : couponStatistics.getTimerCount());
+        }
+
+        return statistics;
+    }
+
+    /**
      * 根据会员名称获取会员信息
      *
      * @param  merchantId 商户ID
@@ -1105,9 +1166,14 @@ public class MemberServiceImpl extends ServiceImpl<MtUserMapper, MtUser> impleme
      * @return
      * */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     @OperationServiceLog(description = "导入会员列表")
-    public Boolean importMember(MultipartFile file, AccountInfo accountInfo, String filePath) throws BusinessCheckException, ParseException {
+    public MemberImportResultDto importMember(MultipartFile file, AccountInfo accountInfo, String filePath) throws BusinessCheckException, ParseException {
+        MemberImportResultDto result = new MemberImportResultDto();
+        result.setTotal(0);
+        result.setSuccess(0);
+        result.setFail(0);
+        result.setFailures(new ArrayList<>());
+
         String originalFileName = file.getOriginalFilename();
         boolean isExcel2003 = XlsUtil.isExcel2003(originalFileName);
         boolean isExcel2007 = XlsUtil.isExcel2007(originalFileName);
@@ -1117,8 +1183,12 @@ public class MemberServiceImpl extends ServiceImpl<MtUserMapper, MtUser> impleme
             throw new BusinessCheckException("文件类型不正确");
         }
 
-        if (accountInfo == null || accountInfo.getMerchantId() == null || accountInfo.getMerchantId() <= 0) {
-            throw new BusinessCheckException("没有操作权限");
+        if (accountInfo == null) {
+            throw new BusinessCheckException("请先登录");
+        }
+
+        if (accountInfo.getMerchantId() == null || accountInfo.getMerchantId() <= 0) {
+            throw new BusinessCheckException("平台账号没有操作权限");
         }
 
         List<List<String>> memberList = new ArrayList<>();
@@ -1131,24 +1201,50 @@ public class MemberServiceImpl extends ServiceImpl<MtUserMapper, MtUser> impleme
             e.printStackTrace();
         }
 
-        if (memberList != null && memberList.size() > 0) {
-            if (memberList.size() > 5000) {
-                throw new BusinessCheckException("会员导入失败，单次导入会员数量不能大于5000");
-            }
-            // 先校验，是否已存在，是否为空，是否重复
-            List<MtUser> userList = new ArrayList<>();
-            List<MtUserGrade> userGrades = userGradeService.getMerchantGradeList(accountInfo.getMerchantId(), StatusEnum.ENABLED.getKey());
-            for (int i = 0; i < memberList.size(); i++) {
-                List<String> userInfo = memberList.get(i);
-                String username = userInfo.get(0);
-                String userNo = userInfo.get(1);
-                Integer sex = userInfo.get(3).equals("男") ? 1 : 0;
+        if (memberList == null || memberList.isEmpty()) {
+            return result;
+        }
+        if (memberList.size() > 5000) {
+            throw new BusinessCheckException("会员导入失败，单次导入会员数量不能大于5000");
+        }
+        result.setTotal(memberList.size());
+
+        List<MtUserGrade> userGrades = userGradeService.getMerchantGradeList(accountInfo.getMerchantId(), null);
+        for (int i = 0; i < memberList.size(); i++) {
+            int rowNo = i + 2;
+            List<String> userInfo = memberList.get(i);
+            String username = "";
+            String userNo = "";
+            String mobile = "";
+            try {
+                if (userInfo == null || userInfo.size() < 14) {
+                    throw new BusinessCheckException("Excel列数不足，请按模板填写");
+                }
+                username = userInfo.get(0);
+                userNo = userInfo.get(1);
+                mobile = userInfo.get(4);
+                if (StringUtil.isEmpty(username)) {
+                    throw new BusinessCheckException("会员名称不能为空");
+                }
+                if (StringUtil.isEmpty(mobile)) {
+                    throw new BusinessCheckException("手机号不能为空");
+                }
+                if (queryMemberByMobile(accountInfo.getMerchantId(), mobile) != null) {
+                    throw new BusinessCheckException("手机号已存在");
+                }
+                if (StringUtil.isNotEmpty(userNo) && queryMemberByUserNo(accountInfo.getMerchantId(), userNo) != null) {
+                    throw new BusinessCheckException("会员号已存在");
+                }
+
+                Integer sex = "男".equals(userInfo.get(3)) ? 1 : 0;
                 MtUser mtUser = new MtUser();
+                mtUser.setMerchantId(accountInfo.getMerchantId());
+                mtUser.setStoreId(accountInfo.getStoreId());
                 mtUser.setName(username);
                 mtUser.setUserNo(userNo);
                 mtUser.setIdcard(userInfo.get(2));
                 mtUser.setSex(sex);
-                mtUser.setMobile(userInfo.get(4));
+                mtUser.setMobile(mobile);
                 mtUser.setBirthday(userInfo.get(5));
                 mtUser.setDescription(userInfo.get(6));
                 mtUser.setCarNo(userInfo.get(7));
@@ -1165,29 +1261,58 @@ public class MemberServiceImpl extends ServiceImpl<MtUserMapper, MtUser> impleme
                 mtUser.setStartTime(new Date());
                 String gradeDate = userInfo.get(9);
                 if (StringUtil.isNotEmpty(gradeDate)) {
-                    mtUser.setEndTime(DateUtil.parseDate(userInfo.get(9)));
+                    try {
+                        mtUser.setEndTime(DateUtil.parseDate(gradeDate));
+                    } catch (Exception e) {
+                        throw new BusinessCheckException("会员等级日期格式不正确");
+                    }
                 }
                 if (StringUtil.isNotBlank(userInfo.get(10))) {
-                    mtUser.setPoint(Integer.parseInt(userInfo.get(10)));
+                    try {
+                        mtUser.setPoint(Integer.parseInt(userInfo.get(10)));
+                    } catch (NumberFormatException e) {
+                        throw new BusinessCheckException("积分格式不正确");
+                    }
                 } else {
                     mtUser.setPoint(0);
                 }
                 if (StringUtil.isNotBlank(userInfo.get(11))) {
-                    mtUser.setBalance(new BigDecimal(userInfo.get(11)));
+                    try {
+                        mtUser.setBalance(new BigDecimal(userInfo.get(11)));
+                    } catch (NumberFormatException e) {
+                        throw new BusinessCheckException("余额格式不正确");
+                    }
                 }
-                String status = userInfo.get(12).equals("正常") ? StatusEnum.ENABLED.getKey() : StatusEnum.FORBIDDEN.getKey();
+                String status = "正常".equals(userInfo.get(12)) ? StatusEnum.ENABLED.getKey() : StatusEnum.FORBIDDEN.getKey();
                 mtUser.setStatus(status);
                 if (StringUtil.isNotBlank(userInfo.get(13))) {
                     mtUser.setPassword(userInfo.get(13));
                 }
-                userList.add(mtUser);
-            }
 
-            for (MtUser mtUser : userList) {
-                 addMember(mtUser, null);
+                MtUser added = addMember(mtUser, null);
+                if (added == null) {
+                    throw new BusinessCheckException("新增会员失败");
+                }
+                result.setSuccess(result.getSuccess() + 1);
+            } catch (BusinessCheckException e) {
+                addImportFailure(result, rowNo, username, userNo, mobile, e.getMessage());
+            } catch (Exception e) {
+                logger.error("importMember导入会员失败，行号 = {}, message = {}", rowNo, e.getMessage());
+                addImportFailure(result, rowNo, username, userNo, mobile, e.getMessage() == null ? "数据格式错误" : e.getMessage());
             }
         }
 
-        return true;
+        result.setFail(result.getFailures().size());
+        return result;
+    }
+
+    private void addImportFailure(MemberImportResultDto result, Integer row, String name, String userNo, String mobile, String reason) {
+        MemberImportFailDto failure = new MemberImportFailDto();
+        failure.setRow(row);
+        failure.setName(name);
+        failure.setUserNo(userNo);
+        failure.setMobile(mobile);
+        failure.setReason(reason);
+        result.getFailures().add(failure);
     }
 }

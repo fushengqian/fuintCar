@@ -3,6 +3,8 @@ package com.fuint.common.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.alibaba.fastjson.JSONObject;
 import com.fuint.common.dto.member.GroupMemberDto;
+import com.fuint.common.dto.member.MemberImportResultDto;
+import com.fuint.common.dto.member.MemberStatisticsDto;
 import com.fuint.common.dto.system.AccountInfo;
 import com.fuint.common.dto.report.MemberTopDto;
 import com.fuint.common.dto.member.UserDto;
@@ -92,6 +94,14 @@ public interface MemberService extends IService<MtUser> {
      * @return
      */
     MtUser queryMemberById(Integer id);
+
+    /**
+     * 获取会员统计数据
+     *
+     * @param userId 会员ID
+     * @return
+     */
+    MemberStatisticsDto getMemberStatistics(Integer userId);
 
     /**
      * 根据会员名称获取会员信息
@@ -262,6 +272,6 @@ public interface MemberService extends IService<MtUser> {
      * @param accountInfo 操作者
      * @param filePath 文件地址
      * */
-    Boolean importMember(MultipartFile file, AccountInfo accountInfo, String filePath) throws BusinessCheckException, ParseException;
+    MemberImportResultDto importMember(MultipartFile file, AccountInfo accountInfo, String filePath) throws BusinessCheckException, ParseException;
 
 }
