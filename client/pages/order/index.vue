@@ -63,7 +63,7 @@
             </view>
             <view class="btn-group">
                 <view v-if="isCommentTab" class="btn-item" @click="handleComment(item.id)">去评价</view>
-                <view class="btn-item" @click="handleTargetDetail(item.id)">详情</view>
+                <view class="btn-item" :class="{ 'btn-item-plain': isCommentTab }" @click="handleTargetDetail(item.id)">详情</view>
             </view>
           </view>
         </view>
@@ -443,6 +443,11 @@
         background: #f9211c;
         border: 1rpx solid #f9211c;
         margin-left: 25rpx;
+      }
+      .btn-item-plain {
+        color: #f9211c;
+        background: #ffffff;
+        border: 1rpx solid #f9211c;
       }
     }
 

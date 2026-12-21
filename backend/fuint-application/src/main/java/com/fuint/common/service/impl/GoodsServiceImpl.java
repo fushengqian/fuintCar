@@ -122,7 +122,7 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
         if (storeId != null && storeId > 0 ) {
             lambdaQueryWrapper.and(qw -> qw.eq(MtGoods::getStoreId, storeId)
                                            .or(qw2 -> qw2.eq(MtGoods::getStoreId, 0)
-                                           .inSql(MtGoods::getId, "SELECT s.GOODS_ID FROM mt_store_goods s WHERE s.STORE_ID = "+ storeId +" AND s.status = 'A'")));
+                                           .apply("id IN (SELECT s.GOODS_ID FROM mt_store_goods s WHERE s.STORE_ID = {0} AND s.status = 'A')", storeId)));
         }
         String type = param.getType();
         if (StringUtils.isNotBlank(type)) {
@@ -208,6 +208,7 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
                 MtGoods::getIsSingleSpec,
                 MtGoods::getPlatform,
                 MtGoods::getPrice,
+                MtGoods::getMemberPrice,
                 MtGoods::getLinePrice,
                 MtGoods::getImages,
                 MtGoods::getLogo,
@@ -252,6 +253,7 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
             item.setCateInfo(cateInfo);
             item.setType(mtGoods.getType());
             item.setPrice(mtGoods.getPrice());
+            item.setMemberPrice(mtGoods.getMemberPrice());
             item.setLinePrice(mtGoods.getLinePrice());
             item.setSalePoint(mtGoods.getSalePoint());
             item.setSort(mtGoods.getSort());
@@ -358,6 +360,9 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
         }
         if (reqDto.getPrice() != null) {
             mtGoods.setPrice(reqDto.getPrice());
+        }
+        if (reqDto.getMemberPrice() != null) {
+            mtGoods.setMemberPrice(reqDto.getMemberPrice());
         }
         if (reqDto.getPrice() == null && reqDto.getId() <= 0) {
             mtGoods.setPrice(new BigDecimal("0.00"));
@@ -643,6 +648,9 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
             // 多规格商品的价格、库存数量
             if (goodsSkuList.size() > 0) {
                 goodsInfo.setPrice(goodsSkuList.get(0).getPrice());
+                if (goodsSkuList.get(0).getMemberPrice() != null && goodsSkuList.get(0).getMemberPrice().compareTo(BigDecimal.ZERO) > 0) {
+                    goodsInfo.setMemberPrice(goodsSkuList.get(0).getMemberPrice());
+                }
                 goodsInfo.setLinePrice(goodsSkuList.get(0).getLinePrice());
                 Integer stock = 0;
                 for (MtGoodsSku mtGoodsSku : goodsSkuList) {
@@ -672,11 +680,12 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
      * @param cateId 分类ID
      * @param page 当前页码
      * @param pageSize 每页页数
+     * @param pointGoods 积分商品过滤：Y 只查积分兑换商品，N 排除积分兑换商品，空代表不过滤
      * @throws BusinessCheckException
      * @return
      * */
     @Override
-    public Map<String, Object> getStoreGoodsList(Integer storeId, String keyword, String platform, Integer cateId, Integer page, Integer pageSize) {
+    public Map<String, Object> getStoreGoodsList(Integer storeId, String keyword, String platform, Integer cateId, Integer page, Integer pageSize, String pointGoods) {
         MtStore mtStore = storeService.queryStoreById(storeId);
         if (mtStore == null) {
             Map<String, Object> result = new HashMap<>();
@@ -693,13 +702,17 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
         }
         if (skuList != null && skuList.size() > 0) {
             MtGoods goods = mtGoodsMapper.selectById(skuList.get(0).getGoodsId());
-            goodsList.add(goods);
+            // 排除积分兑换商品时，按SKU命中的积分商品也不返回
+            boolean isPointGoods = goods != null && YesOrNoEnum.YES.getKey().equals(goods.getIsPointGoods());
+            if (!(YesOrNoEnum.NO.getKey().equals(pointGoods) && isPointGoods)) {
+                goodsList.add(goods);
+            }
         } else {
             pageHelper = PageHelper.startPage(page, pageSize);
             if (keyword != null && StringUtil.isNotEmpty(keyword)) {
-                goodsList = mtGoodsMapper.searchStoreGoodsList(merchantId, storeId, keyword, platform);
+                goodsList = mtGoodsMapper.searchStoreGoodsList(merchantId, storeId, keyword, platform, pointGoods);
             } else {
-                goodsList = mtGoodsMapper.getStoreGoodsList(merchantId, storeId, cateId, platform);
+                goodsList = mtGoodsMapper.getStoreGoodsList(merchantId, storeId, cateId, platform, pointGoods);
             }
         }
         List<MtGoods> dataList = new ArrayList<>();
@@ -713,6 +726,9 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
                     List<MtGoodsSku> goodsSkuList = mtGoodsSkuMapper.selectByMap(param);
                     if (goodsSkuList.size() > 0) {
                         mtGoods.setPrice(goodsSkuList.get(0).getPrice());
+                        if (goodsSkuList.get(0).getMemberPrice() != null && goodsSkuList.get(0).getMemberPrice().compareTo(BigDecimal.ZERO) > 0) {
+                            mtGoods.setMemberPrice(goodsSkuList.get(0).getMemberPrice());
+                        }
                         mtGoods.setLinePrice(goodsSkuList.get(0).getLinePrice());
                         Integer stock = 0;
                         for (MtGoodsSku mtGoodsSku : goodsSkuList) {
@@ -842,6 +858,9 @@ public class GoodsServiceImpl extends ServiceImpl<MtGoodsMapper, MtGoods> implem
                  if (goodsSkuList != null && goodsSkuList.size() > 0) {
                      goodsDto.setSkuId(goodsSkuList.get(0).getId());
                      goodsDto.setPrice(goodsSkuList.get(0).getPrice());
+                     if (goodsSkuList.get(0).getMemberPrice() != null && goodsSkuList.get(0).getMemberPrice().compareTo(BigDecimal.ZERO) > 0) {
+                         goodsDto.setMemberPrice(goodsSkuList.get(0).getMemberPrice());
+                     }
                      if (goodsSkuList.get(0).getLogo() != null && StringUtil.isNotEmpty(goodsSkuList.get(0).getLogo())) {
                          goodsDto.setLogo(goodsSkuList.get(0).getLogo());
                      }
